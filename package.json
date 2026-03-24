@@ -1,0 +1,12 @@
+{
+  "name": "pr-dashboard",
+  "version": "1.0.0",
+  "description": "Lightweight dashboard for tracking Village-App pull requests",
+  "scripts": {
+    "start": "npx serve .",
+    "open": "open index.html || xdg-open index.html"
+  },
+  "keywords": ["dashboard", "github", "pr", "village"],
+  "author": "Kitt 🐾",
+  "license": "MIT"
+}

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Village PR Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'kitt': {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+      50% { box-shadow: 0 0 20px 5px rgba(34, 197, 94, 0.2); }
+    }
+    .pulse-glow { animation: pulse-glow 2s infinite; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="dark bg-slate-900 text-slate-100 min-h-screen">
+  <div id="app" class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <header class="mb-8">
+      <div class="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 class="text-3xl font-bold flex items-center gap-3">
+            <span class="text-4xl">🏘️</span>
+            Village PR Dashboard
+          </h1>
+          <p class="text-slate-400 mt-1">Quick overview of pending pull requests</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="refreshData()" class="px-4 py-2 bg-kitt-600 hover:bg-kitt-700 rounded-lg font-medium transition-colors flex items-center gap-2">
+            <span>🔄</span> Refresh
+          </button>
+          <a href="https://github.com/kitcopilot-dev/Village-App/pulls" target="_blank" 
+             class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg font-medium transition-colors flex items-center gap-2">
+            <span>📂</span> GitHub
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Stats Cards -->
+    <div id="stats" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div class="bg-slate-800 rounded-xl p-4 border border-slate-700">
+        <div class="text-slate-400 text-sm mb-1">Total Open</div>
+        <div id="stat-total" class="text-3xl font-bold text-white">—</div>
+      </div>
+      <div class="bg-slate-800 rounded-xl p-4 border border-slate-700">
+        <div class="text-slate-400 text-sm mb-1">🟢 Safe to Merge</div>
+        <div id="stat-safe" class="text-3xl font-bold text-kitt-500">—</div>
+      </div>
+      <div class="bg-slate-800 rounded-xl p-4 border border-slate-700">
+        <div class="text-slate-400 text-sm mb-1">🟡 Needs DB Setup</div>
+        <div id="stat-db" class="text-3xl font-bold text-amber-400">—</div>
+      </div>
+      <div class="bg-slate-800 rounded-xl p-4 border border-slate-700">
+        <div class="text-slate-400 text-sm mb-1">📅 Oldest PR</div>
+        <div id="stat-oldest" class="text-2xl font-bold text-rose-400">—</div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex flex-wrap gap-2 mb-6">
+      <button onclick="filterPRs('all')" class="filter-btn active px-3 py-1.5 rounded-lg bg-slate-700 text-sm font-medium" data-filter="all">
+        All PRs
+      </button>
+      <button onclick="filterPRs('safe')" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-800 text-sm font-medium hover:bg-slate-700" data-filter="safe">
+        🟢 Safe to Merge
+      </button>
+      <button onclick="filterPRs('db')" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-800 text-sm font-medium hover:bg-slate-700" data-filter="db">
+        🟡 Needs DB
+      </button>
+      <button onclick="filterPRs('feature')" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-800 text-sm font-medium hover:bg-slate-700" data-filter="feature">
+        ✨ Features
+      </button>
+      <button onclick="filterPRs('fix')" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-800 text-sm font-medium hover:bg-slate-700" data-filter="fix">
+        🔧 Fixes
+      </button>
+      <button onclick="filterPRs('docs')" class="filter-btn px-3 py-1.5 rounded-lg bg-slate-800 text-sm font-medium hover:bg-slate-700" data-filter="docs">
+        📝 Docs
+      </button>
+    </div>
+
+    <!-- PR List -->
+    <div id="pr-list" class="space-y-3">
+      <div class="text-center py-12 text-slate-500">
+        <div class="text-4xl mb-4">⏳</div>
+        <p>Loading pull requests...</p>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div id="quick-actions" class="mt-8 p-6 bg-slate-800 rounded-xl border border-slate-700 hidden">
+      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+        <span>⚡</span> Quick Merge Commands
+      </h2>
+      <p class="text-slate-400 mb-4 text-sm">Copy and paste these commands to merge safe PRs:</p>
+      <pre id="merge-commands" class="bg-slate-900 p-4 rounded-lg text-sm overflow-x-auto text-kitt-400"></pre>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-12 text-center text-slate-500 text-sm">
+      <p>Built by Kitt 🐾 • Data from GitHub API</p>
+      <p class="mt-1">Last updated: <span id="last-update">—</span></p>
+    </footer>
+  </div>
+
+  <script>
+    const REPO_OWNER = 'kitcopilot-dev';
+    const REPO_NAME = 'Village-App';
+    
+    // DB-requiring features (keywords in PR titles)
+    const DB_KEYWORDS = [
+      'reading', 'hours', 'curriculum', 'activity', 'field trip', 'study timer',
+      'daily log', 'settings', 'learning style', 'portfolio share', 'share link'
+    ];
+    
+    let allPRs = [];
+    let currentFilter = 'all';
+
+    async function fetchPRs() {
+      try {
+        const response = await fetch(
+          `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/pulls?state=open&per_page=100`
+        );
+        
+        if (!response.ok) {
+          throw new Error(`GitHub API error: ${response.status}`);
+        }
+        
+        return await response.json();
+      } catch (error) {
+        console.error('Failed to fetch PRs:', error);
+        return null;
+      }
+    }
+
+    function categorizePR(pr) {
+      const title = pr.title.toLowerCase();
+      const needsDB = DB_KEYWORDS.some(kw => title.includes(kw.toLowerCase()));
+      
+      let type = 'feature';
+      if (title.startsWith('fix:') || title.startsWith('🔧') || title.includes('fix')) {
+        type = 'fix';
+      } else if (title.startsWith('docs:') || title.startsWith('📝') || title.includes('doc')) {
+        type = 'docs';
+      } else if (title.startsWith('feat:') || title.startsWith('✨')) {
+        type = 'feature';
+      }
+      
+      return {
+        ...pr,
+        needsDB,
+        type,
+        isSafe: !needsDB && type !== 'feature', // Docs and fixes are generally safe
+        daysOpen: Math.floor((Date.now() - new Date(pr.created_at)) / (1000 * 60 * 60 * 24))
+      };
+    }
+
+    function renderStats(prs) {
+      const safe = prs.filter(p => p.isSafe).length;
+      const needsDB = prs.filter(p => p.needsDB).length;
+      const oldest = prs.length > 0 ? Math.max(...prs.map(p => p.daysOpen)) : 0;
+      
+      document.getElementById('stat-total').textContent = prs.length;
+      document.getElementById('stat-safe').textContent = safe;
+      document.getElementById('stat-db').textContent = needsDB;
+      document.getElementById('stat-oldest').textContent = `${oldest}d`;
+    }
+
+    function renderPRs(prs) {
+      const container = document.getElementById('pr-list');
+      
+      if (prs.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-500">
+            <div class="text-4xl mb-4">🎉</div>
+            <p>No pull requests found!</p>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = prs.map(pr => `
+        <div class="pr-card bg-slate-800 rounded-xl p-4 border border-slate-700 hover:border-slate-600 transition-colors"
+             data-type="${pr.type}" data-safe="${pr.isSafe}" data-db="${pr.needsDB}">
+          <div class="flex items-start gap-4">
+            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-lg">
+              ${pr.isSafe ? '🟢' : pr.needsDB ? '🟡' : '🔵'}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <a href="${pr.html_url}" target="_blank" 
+                   class="text-lg font-medium hover:text-kitt-400 transition-colors line-clamp-2">
+                  ${escapeHtml(pr.title)}
+                </a>
+                <span class="flex-shrink-0 text-sm text-slate-500">#${pr.number}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 mt-2 text-sm">
+                <span class="px-2 py-0.5 rounded bg-slate-700 text-slate-300">
+                  ${pr.type === 'feature' ? '✨ Feature' : pr.type === 'fix' ? '🔧 Fix' : '📝 Docs'}
+                </span>
+                ${pr.needsDB ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400">🗄️ Needs DB</span>' : ''}
+                ${pr.isSafe ? '<span class="px-2 py-0.5 rounded bg-kitt-500/20 text-kitt-400">✅ Safe</span>' : ''}
+                <span class="text-slate-500">${pr.daysOpen}d open</span>
+                <span class="text-slate-500">+${pr.additions || 0} / -${pr.deletions || 0}</span>
+              </div>
+            </div>
+            <a href="${pr.html_url}/files" target="_blank" 
+               class="flex-shrink-0 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm transition-colors">
+              Review
+            </a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderMergeCommands(prs) {
+      const safePRs = prs.filter(p => p.isSafe);
+      const container = document.getElementById('quick-actions');
+      const commands = document.getElementById('merge-commands');
+      
+      if (safePRs.length === 0) {
+        container.classList.add('hidden');
+        return;
+      }
+      
+      container.classList.remove('hidden');
+      commands.textContent = safePRs.map(pr => 
+        `gh pr merge ${pr.number} --merge --delete-branch  # ${pr.title.substring(0, 50)}...`
+      ).join('\n');
+    }
+
+    function filterPRs(filter) {
+      currentFilter = filter;
+      
+      // Update button states
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('active', 'bg-slate-700');
+        btn.classList.add('bg-slate-800');
+      });
+      document.querySelector(`[data-filter="${filter}"]`).classList.add('active', 'bg-slate-700');
+      document.querySelector(`[data-filter="${filter}"]`).classList.remove('bg-slate-800');
+      
+      let filtered = allPRs;
+      switch (filter) {
+        case 'safe':
+          filtered = allPRs.filter(p => p.isSafe);
+          break;
+        case 'db':
+          filtered = allPRs.filter(p => p.needsDB);
+          break;
+        case 'feature':
+          filtered = allPRs.filter(p => p.type === 'feature');
+          break;
+        case 'fix':
+          filtered = allPRs.filter(p => p.type === 'fix');
+          break;
+        case 'docs':
+          filtered = allPRs.filter(p => p.type === 'docs');
+          break;
+      }
+      
+      renderPRs(filtered);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    async function refreshData() {
+      document.getElementById('pr-list').innerHTML = `
+        <div class="text-center py-12 text-slate-500">
+          <div class="text-4xl mb-4">⏳</div>
+          <p>Loading pull requests...</p>
+        </div>
+      `;
+      
+      const prs = await fetchPRs();
+      
+      if (!prs) {
+        document.getElementById('pr-list').innerHTML = `
+          <div class="text-center py-12 text-red-400">
+            <div class="text-4xl mb-4">❌</div>
+            <p>Failed to load PRs. Check console for errors.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      allPRs = prs.map(categorizePR).sort((a, b) => b.daysOpen - a.daysOpen);
+      
+      renderStats(allPRs);
+      filterPRs(currentFilter);
+      renderMergeCommands(allPRs);
+      
+      document.getElementById('last-update').textContent = new Date().toLocaleString();
+    }
+
+    // Initial load
+    refreshData();
+  </script>
+</body>
+</html>
